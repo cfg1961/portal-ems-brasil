@@ -1,0 +1,26 @@
+import fs from 'node:fs';
+import path from 'node:path';
+const root='dist',src='v2-src';
+const read=p=>fs.readFileSync(path.join(src,p),'utf8');
+const write=(p,c)=>{const f=path.join(root,p);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,c);};
+fs.rmSync(root,{recursive:true,force:true});
+const legacy=fs.readFileSync('index.html','utf8');
+let count=0;
+legacy.replace(/data:([^;]+);base64,([A-Za-z0-9+/=\r\n]+)/g,(_,mime,data)=>{const ext=data.startsWith('iVBOR')?'png':data.startsWith('/9j/')?'jpg':mime==='image/png'?'png':'jpg';write('media/'+String(++count).padStart(3,'0')+'.'+ext,Buffer.from(data,'base64'));return '';});
+const groups={'conheca':['movimento','eletroestimulacao','possibilidades','wbems','sistema','sessao','aplicacoes'],'ciencia':['ciencia','profissionais','formacao-capacitacao'],'fabricantes':['equipamentos'],'mercado':['ecossistema','roupas-ems'],'eventos':['eventos'],'entrevistas':['entrevistas']};
+const labels={'conheca':'Conheça o WB-EMS','ciencia':'Ciência e formação','fabricantes':'Fabricantes e tecnologias','mercado':'Mercado e ecossistema','eventos':'Eventos','entrevistas':'Entrevistas'};
+const targets={inicio:'/', 'inicio-mobile':'/', 'saude':'/conheca/#saude','fitness':'/conheca/#fitness','estetica':'/conheca/#estetica','quero-conhecer-wbems':'/conheca/#quero-conhecer-wbems','ja-conheco-wbems':'/conheca/#ja-conheco-wbems','evento-congresso':'/eventos/#evento-congresso','evento-fitness':'/eventos/#evento-fitness'};
+for(const [slug,ids] of Object.entries(groups))for(const id of ids)targets[id]='/'+slug+'/#'+id;
+const rewrite=s=>s.replace(/href="#([^"]+)"/g,(m,id)=>targets[id]?'href="'+targets[id]+'"':m);
+const nav='<nav class="v2-nav" aria-label="Navegação do portal"><a class="v2-brand" href="/">PEBRAS</a><a href="/">Início</a><a href="/conheca/">Conheça o WB-EMS</a><a href="/ciencia/">Ciência</a><details><summary>Mercado</summary><div><a href="/fabricantes/">Fabricantes e tecnologias</a><a href="/mercado/">Ecossistema e roupas EMS</a></div></details><a href="/eventos/">Eventos</a><a href="/entrevistas/">Entrevistas</a></nav>';
+const footer=read('footer.html');
+const page=(title,body,home=false)=>'<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>'+title+' | Portal EMS Brasil</title><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/layout.css"></head><body class="'+(home?'v2-home':'v2-page')+'">'+(home?'':nav)+rewrite(body)+footer+(home?'<script src="/hero.js"></script>':'')+'</body></html>';
+write('styles.css',read('styles.css'));write('layout.css',read('layout.css'));write('hero.js',read('hero.js'));
+const descriptions={'conheca':'História, fundamentos, aplicações e funcionamento.','ciencia':'Segurança, profissionais e capacitação.','fabricantes':'Equipamentos e tecnologias do mercado.','mercado':'Ecossistema brasileiro e roupas para EMS.','eventos':'Congressos e eventos do setor.','entrevistas':'Personalidades, ciência e mercado.'};
+const home=read('hero.html')+nav+'<main class="portal-content"><section class="v2-index"><div class="content-wrap"><span class="eyebrow">PORTAL EMS BRASIL</span><h2>Explore o PEBRAS</h2><div class="v2-grid">'+Object.keys(groups).map(k=>'<a href="/'+k+'/"><strong>'+labels[k]+'</strong><span>'+descriptions[k]+'</span></a>').join('')+'</div></div></section></main>';
+write('index.html',page('Início',home,true));
+for(const [slug,ids] of Object.entries(groups))write(slug+'/index.html',page(labels[slug],'<main class="portal-content">'+ids.map(id=>read('sections/'+id+'.html')).join('\n')+'</main>'));
+for(const name of ['wilson-correa','lincoln-cavalcante'])write('entrevistas/'+name+'/index.html',page(name==='wilson-correa'?'Wilson Corrêa':'Lincoln Cavalcante','<main class="portal-content">'+read('entrevistas/'+name+'.html')+'</main>'));
+write('robots.txt','User-agent: *\nDisallow: /\n');
+for(const p of ['index.html',...Object.keys(groups).map(x=>x+'/index.html'),'entrevistas/wilson-correa/index.html','entrevistas/lincoln-cavalcante/index.html','styles.css']){const c=fs.readFileSync(path.join(root,p),'utf8');for(const m of c.matchAll(/\/media\/\d+\.(?:jpg|png)/g))if(!fs.existsSync(path.join(root,m[0])))throw Error('Missing media '+m[0]);}
+console.log('PEBRAS: 9 páginas, '+count+' referências de mídia; arquivos conferidos.');

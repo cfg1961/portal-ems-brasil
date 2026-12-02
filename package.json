@@ -1,0 +1,7 @@
+{
+  "name": "pebras-v2-preview",
+  "private": true,
+  "scripts": {
+    "build": "node build-v2.mjs"
+  }
+}
